@@ -186,12 +186,26 @@ export default function App() {
           const hasCloudExpenses = cloud.expenses && cloud.expenses.length > 0;
           const hasCloudIncomes = cloud.incomes && cloud.incomes.length > 0;
 
-          if (hasCloudExpenses) setExpenses(cloud.expenses);
-          if (hasCloudIncomes) setIncomes(cloud.incomes);
-          if (cloud.archives && cloud.archives.length > 0) setArchives(cloud.archives);
-          if (cloud.config) setConfig(cloud.config);
+          if (hasCloudExpenses) {
+            setExpenses(cloud.expenses);
+            saveUserVaultItem(user.id, 'expenses', cloud.expenses);
+          }
+          if (hasCloudIncomes) {
+            setIncomes(cloud.incomes);
+            saveUserVaultItem(user.id, 'incomes', cloud.incomes);
+          }
+          if (cloud.archives && cloud.archives.length > 0) {
+            setArchives(cloud.archives);
+            saveUserVaultItem(user.id, 'archives', cloud.archives);
+          }
+          if (cloud.config) {
+            setConfig(cloud.config);
+            saveUserVaultItem(user.id, 'config', cloud.config);
+          }
           if (cloud.supermarkets && cloud.supermarkets.length > 0) {
-            setSupermarkets((prev) => Array.from(new Set([...prev, ...cloud.supermarkets])));
+            const combinedSm = Array.from(new Set([...vSupermarkets, ...cloud.supermarkets]));
+            setSupermarkets(combinedSm);
+            saveUserVaultItem(user.id, 'supermarkets', combinedSm);
           }
 
           // If cloud account is empty but local storage has data from earlier offline use, push to cloud!
@@ -218,24 +232,41 @@ export default function App() {
   useEffect(() => {
     let isMounted = true;
     const initSession = async () => {
-      const activeLocal = getActiveLocalSession();
-      if (activeLocal) {
-        await switchUserVault(activeLocal);
-      } else {
-        // If no active session, stay logged out and ensure Supabase session does not auto-login
-        if (isSupabaseConfigured() && supabase) {
-          try {
-            await supabase.auth.signOut();
-          } catch {
-            // ignore
+      // 1. First, check if Supabase has an active persisted session
+      if (isSupabaseConfigured() && supabase) {
+        try {
+          const { data } = await supabase.auth.getSession();
+          if (data?.session?.user && isMounted) {
+            const sUser = data.session.user;
+            const vaultSession = {
+              id: sUser.id,
+              username: sUser.user_metadata?.username || sUser.email?.split('@')[0] || 'User',
+              email: sUser.email || '',
+              displayName: sUser.user_metadata?.display_name || sUser.user_metadata?.username || 'User',
+              passwordHash: '',
+              salt: '',
+              createdAt: sUser.created_at,
+            };
+            setActiveLocalSession(vaultSession);
+            await switchUserVault(sUser);
+            if (isMounted) isVaultReady.current = true;
+            return;
           }
+        } catch (err) {
+          console.warn('Supabase session restoration on mount:', err);
         }
-        isVaultReady.current = true;
+      }
+
+      // 2. Fallback to active local session
+      const activeLocal = getActiveLocalSession();
+      if (activeLocal && isMounted) {
+        await switchUserVault(activeLocal);
       }
       if (isMounted) {
         isVaultReady.current = true;
       }
     };
+
     initSession();
     return () => {
       isMounted = false;
@@ -248,47 +279,38 @@ export default function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session?.user && getActiveLocalSession()) {
-        switchUserVault(session.user);
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.user) {
+        const sUser = session.user;
+        const vaultSession = {
+          id: sUser.id,
+          username: sUser.user_metadata?.username || sUser.email?.split('@')[0] || 'User',
+          email: sUser.email || '',
+          displayName: sUser.user_metadata?.display_name || sUser.user_metadata?.username || 'User',
+          passwordHash: '',
+          salt: '',
+          createdAt: sUser.created_at,
+        };
+        setActiveLocalSession(vaultSession);
+        await switchUserVault(sUser);
       } else if (event === 'SIGNED_OUT') {
-        switchUserVault(null);
+        // User explicitly logged out
       }
     });
 
     return () => subscription.unsubscribe();
   }, [switchUserVault]);
 
-  // Persist into user-scoped AES-256 encrypted vault (only when vault is unlocked and ready)
+  // Persist into user-scoped vault (only when vault is unlocked and ready)
   useEffect(() => {
     if (!isVaultReady.current) return;
     const targetUserId = currentUser?.id || 'guest_user';
     saveUserVaultItem(targetUserId, 'expenses', expenses);
-  }, [expenses, currentUser?.id]);
-
-  useEffect(() => {
-    if (!isVaultReady.current) return;
-    const targetUserId = currentUser?.id || 'guest_user';
     saveUserVaultItem(targetUserId, 'incomes', incomes);
-  }, [incomes, currentUser?.id]);
-
-  useEffect(() => {
-    if (!isVaultReady.current) return;
-    const targetUserId = currentUser?.id || 'guest_user';
     saveUserVaultItem(targetUserId, 'supermarkets', supermarkets);
-  }, [supermarkets, currentUser?.id]);
-
-  useEffect(() => {
-    if (!isVaultReady.current) return;
-    const targetUserId = currentUser?.id || 'guest_user';
     saveUserVaultItem(targetUserId, 'archives', archives);
-  }, [archives, currentUser?.id]);
-
-  useEffect(() => {
-    if (!isVaultReady.current) return;
-    const targetUserId = currentUser?.id || 'guest_user';
     saveUserVaultItem(targetUserId, 'config', config);
-  }, [config, currentUser?.id]);
+  }, [expenses, incomes, supermarkets, archives, config, currentUser?.id]);
 
   const refreshTodayFxRate = useCallback(async () => {
     setFxLoading(true);

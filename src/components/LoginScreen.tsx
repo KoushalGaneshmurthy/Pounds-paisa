@@ -70,22 +70,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           password,
         });
 
-        if (error) {
-          const msg = error.message.toLowerCase();
-          if (msg.includes('email not confirmed')) {
-            throw new Error(
-              'Email not confirmed in Supabase. Please turn OFF "Confirm email" in Supabase Auth Settings (Auth → Providers → Email) so users can sign in immediately.'
-            );
-          }
-          if (msg.includes('invalid login credentials')) {
-            throw new Error(
-              'Invalid credentials. Please verify your username/email and password, or create an account.'
-            );
-          }
-          throw new Error(error.message || 'Failed to sign in.');
-        }
-
-        if (data?.user) {
+        if (!error && data?.user) {
           loggedInUser = data.user;
           setActiveLocalSession({
             id: data.user.id,
@@ -96,12 +81,8 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             salt: '',
             createdAt: data.user.created_at,
           });
-        }
-      }
-
-      // 2. Fallback to Local Encrypted Vault (only if cloud is not connected)
-      if (!loggedInUser) {
-        if (!isConfigured) {
+        } else {
+          // Try local fallback
           try {
             const localUser = await authenticateLocalUser(cleanId, password);
             loggedInUser = {
@@ -113,10 +94,36 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 display_name: localUser.displayName,
               },
             };
-          } catch (localErr: any) {
-            throw localErr;
+          } catch {
+            if (error) {
+              const msg = error.message.toLowerCase();
+              if (msg.includes('email not confirmed')) {
+                throw new Error(
+                  'Email not confirmed in Supabase. Please turn OFF "Confirm email" in Supabase Auth Settings (Auth → Providers → Email) so users can sign in immediately.'
+                );
+              }
+              if (msg.includes('invalid login credentials')) {
+                throw new Error(
+                  'Invalid credentials. Please verify your username/email and password, or create an account.'
+                );
+              }
+              throw new Error(error.message || 'Failed to sign in.');
+            }
+            throw new Error('Invalid credentials. Please check your username/email and password.');
           }
         }
+      } else {
+        // Fallback to Local Encrypted Vault (when cloud not configured)
+        const localUser = await authenticateLocalUser(cleanId, password);
+        loggedInUser = {
+          id: localUser.id,
+          email: localUser.email,
+          username: localUser.username,
+          user_metadata: {
+            username: localUser.username,
+            display_name: localUser.displayName,
+          },
+        };
       }
 
       if (loggedInUser) {
@@ -163,39 +170,41 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     try {
       let createdUser: any = null;
 
-      // 1. If Supabase is configured, create Supabase cloud account
+      // Register local vault account first so device always works offline
+      const localUser = await registerLocalUser(cleanUsername, effectiveEmail, password);
+
+      // If Supabase is configured, create cloud user
       if (isConfigured && supabase) {
-        const { data, error } = await supabase.auth.signUp({
-          email: effectiveEmail,
-          password,
-          options: {
-            data: {
-              username: cleanUsername,
-              display_name: cleanUsername,
+        try {
+          const { data, error } = await supabase.auth.signUp({
+            email: effectiveEmail,
+            password,
+            options: {
+              data: {
+                username: cleanUsername,
+                display_name: cleanUsername,
+              },
             },
-          },
-        });
-
-        if (error) {
-          throw new Error(error.message || 'Failed to create Supabase account.');
-        }
-
-        if (data?.user) {
-          createdUser = data.user;
-          // Store session mirror if session established immediately
-          setActiveLocalSession({
-            id: data.user.id,
-            username: cleanUsername,
-            email: data.user.email || effectiveEmail,
-            displayName: cleanUsername,
-            passwordHash: '',
-            salt: '',
-            createdAt: data.user.created_at,
           });
+
+          if (!error && data?.user) {
+            createdUser = data.user;
+            if (!data.session) {
+              const { data: signInData } = await supabase.auth.signInWithPassword({
+                email: effectiveEmail,
+                password,
+              });
+              if (signInData?.user) {
+                createdUser = signInData.user;
+              }
+            }
+          }
+        } catch (cloudErr) {
+          console.warn('Cloud signup warning:', cloudErr);
         }
-      } else {
-        // 2. Register local encrypted vault account (offline mode only)
-        const localUser = await registerLocalUser(cleanUsername, effectiveEmail, password);
+      }
+
+      if (!createdUser) {
         createdUser = {
           id: localUser.id,
           email: localUser.email,
@@ -207,10 +216,20 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         };
       }
 
+      setActiveLocalSession({
+        id: createdUser.id,
+        username: cleanUsername,
+        email: createdUser.email || effectiveEmail,
+        displayName: cleanUsername,
+        passwordHash: '',
+        salt: '',
+        createdAt: createdUser.created_at || new Date().toISOString(),
+      });
+
       setSuccessMsg(`Account created for @${cleanUsername}.`);
       setTimeout(() => {
         onLoginSuccess(createdUser);
-      }, 400);
+      }, 300);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to create account.');
     } finally {

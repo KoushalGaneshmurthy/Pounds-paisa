@@ -106,12 +106,16 @@ export const CategorySlide: React.FC<CategorySlideProps> = ({
   const merchantBreakdown = useMemo(() => {
     const map = new Map<string, number>();
     categoryExpenses.forEach((e) => {
-      map.set(e.merchant, (map.get(e.merchant) || 0) + e.amountGBP);
+      const name =
+        category === 'travel' && e.merchant.includes(':')
+          ? e.merchant.split(':')[0].trim()
+          : e.merchant;
+      map.set(name, (map.get(name) || 0) + e.amountGBP);
     });
     return Array.from(map.entries())
       .map(([name, amount]) => ({ name, amount }))
       .sort((a, b) => b.amount - a.amount);
-  }, [categoryExpenses]);
+  }, [categoryExpenses, category]);
 
   const accentBarClass = category === 'groceries' ? 'bg-emerald-600' : 'bg-sky-600';
 

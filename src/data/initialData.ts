@@ -79,11 +79,17 @@ export const INITIAL_EXPENSES: ExpenseItem[] = [];
 
 export const INITIAL_ARCHIVES: ArchivedMonth[] = [];
 
+import overviewImg from '../assets/images/uk_student_skyline_backdrop_1795398730998.jpg';
+import deskImg from '../assets/images/uk_others_student_desk_banner_1795398730481.jpg';
+import groceriesImg from '../assets/images/uk_groceries_market_banner_1795398730266.jpg';
+import travelImg from '../assets/images/uk_travel_tube_banner_1795398730761.jpg';
+import universityImg from '../assets/images/uk_university_library_banner_1795400426681.jpg';
+
 export const SLIDE_IMAGES = {
-  overview: '/src/assets/images/uk_student_skyline_backdrop_1795398730998.jpg',
-  salary: '/src/assets/images/uk_others_student_desk_banner_1795398730481.jpg',
-  groceries: '/src/assets/images/uk_groceries_market_banner_1795398730266.jpg',
-  travel: '/src/assets/images/uk_travel_tube_banner_1795398730761.jpg',
-  others: '/src/assets/images/uk_others_student_desk_banner_1795398730481.jpg',
-  university: '/src/assets/images/uk_university_library_banner_1795400426681.jpg',
+  overview: overviewImg,
+  salary: deskImg,
+  groceries: groceriesImg,
+  travel: travelImg,
+  others: deskImg,
+  university: universityImg,
 };

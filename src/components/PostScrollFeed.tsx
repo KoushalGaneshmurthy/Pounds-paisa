@@ -182,7 +182,7 @@ export const PostScrollFeed: React.FC<PostScrollFeedProps> = ({
                   {item.title}
                 </h4>
                 <div className="text-xs text-slate-500 font-medium pt-0.5">
-                  <span>{item.merchant}</span>
+                  <span>{item.merchant.includes(':') ? item.merchant.split(':')[0].trim() : item.merchant}</span>
                 </div>
               </div>
             ) : (
