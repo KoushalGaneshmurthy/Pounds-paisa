@@ -114,7 +114,6 @@ export default function App() {
 
   const sliderRef = useRef<HTMLDivElement | null>(null);
   const isProgrammaticScroll = useRef(false);
-  const scrollDebounceRef = useRef<number | null>(null);
 
   const loadCloudData = useCallback(async (userId: string) => {
     setIsCloudSyncing(true);
@@ -385,10 +384,6 @@ export default function App() {
     const container = sliderRef.current;
     if (!container) return;
 
-    if (scrollDebounceRef.current !== null) {
-      window.clearTimeout(scrollDebounceRef.current);
-    }
-
     isProgrammaticScroll.current = true;
     container.scrollTo({
       left: clamped * container.clientWidth,
@@ -405,19 +400,10 @@ export default function App() {
     const container = sliderRef.current;
     if (!container || container.clientWidth === 0) return;
 
-    if (scrollDebounceRef.current !== null) {
-      window.clearTimeout(scrollDebounceRef.current);
+    const index = Math.round(container.scrollLeft / container.clientWidth);
+    if (index !== activeSlide && index >= 0 && index < SLIDES.length) {
+      setActiveSlide(index);
     }
-
-    // Debounce slide indicator update until momentum settles to prevent mid-scroll fighting
-    scrollDebounceRef.current = window.setTimeout(() => {
-      const c = sliderRef.current;
-      if (!c || c.clientWidth === 0) return;
-      const index = Math.round(c.scrollLeft / c.clientWidth);
-      if (index !== activeSlide && index >= 0 && index < SLIDES.length) {
-        setActiveSlide(index);
-      }
-    }, 80);
   }, [activeSlide]);
 
   useEffect(() => {
@@ -666,7 +652,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main id="top" className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
+      <main id="top" className="relative z-10 mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
         {/* Compact Utility & Instagram Slide Controls Strip (No Duplicate Section Tabs!) */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/10 backdrop-blur-md px-4 py-2.5 text-white sm:px-5">
           <div className="flex items-center gap-2.5">
@@ -757,7 +743,7 @@ export default function App() {
         <div
           ref={sliderRef}
           onScroll={handleSliderScroll}
-          className="flex w-full overflow-x-auto snap-x snap-mandatory no-scrollbar items-start overscroll-x-contain touch-pan-x"
+          className="flex w-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar items-start"
           aria-live="polite"
         >
           {/* Slide 1: Overview */}
@@ -779,7 +765,7 @@ export default function App() {
           </div>
 
           {/* Slide 2: Analytics */}
-          <div className={`w-full shrink-0 snap-start ${activeSlide === 0 ? 'max-h-[720px] overflow-hidden' : ''}`}>
+          <div className="w-full shrink-0 snap-start">
             <AnalyticsSlide
               expenses={expenses}
               incomes={incomes}
@@ -791,7 +777,7 @@ export default function App() {
           </div>
 
           {/* Slide 3: Salary */}
-          <div className={`w-full shrink-0 snap-start ${activeSlide === 0 ? 'max-h-[720px] overflow-hidden' : ''}`}>
+          <div className="w-full shrink-0 snap-start">
             <SalarySlide
               incomes={incomes}
               expenses={expenses}
@@ -804,7 +790,7 @@ export default function App() {
           </div>
 
           {/* Slide 4: Groceries */}
-          <div className={`w-full shrink-0 snap-start ${activeSlide === 0 ? 'max-h-[720px] overflow-hidden' : ''}`}>
+          <div className="w-full shrink-0 snap-start">
             <CategorySlide
               category="groceries"
               sectionIndex="Slide 04 of 07 · Groceries"
@@ -832,7 +818,7 @@ export default function App() {
           </div>
 
           {/* Slide 5: Travel */}
-          <div className={`w-full shrink-0 snap-start ${activeSlide === 0 ? 'max-h-[720px] overflow-hidden' : ''}`}>
+          <div className="w-full shrink-0 snap-start">
             <CategorySlide
               category="travel"
               sectionIndex="Slide 05 of 07 · Travel"
@@ -858,7 +844,7 @@ export default function App() {
           </div>
 
           {/* Slide 6: University */}
-          <div className={`w-full shrink-0 snap-start ${activeSlide === 0 ? 'max-h-[720px] overflow-hidden' : ''}`}>
+          <div className="w-full shrink-0 snap-start">
             <UniversitySlide
               expenses={expenses}
               archives={sortedArchives}
@@ -877,7 +863,7 @@ export default function App() {
           </div>
 
           {/* Slide 7: Others */}
-          <div className={`w-full shrink-0 snap-start ${activeSlide === 0 ? 'max-h-[720px] overflow-hidden' : ''}`}>
+          <div className="w-full shrink-0 snap-start">
             <OthersSlide
               expenses={expenses}
               archives={sortedArchives}
