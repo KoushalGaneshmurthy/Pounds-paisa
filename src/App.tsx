@@ -112,8 +112,8 @@ export default function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isCloudSyncing, setIsCloudSyncing] = useState(false);
 
-  const sliderRef = useRef<HTMLDivElement | null>(null);
-  const isProgrammaticScroll = useRef(false);
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
 
   const loadCloudData = useCallback(async (userId: string) => {
     setIsCloudSyncing(true);
@@ -381,43 +381,29 @@ export default function App() {
   const jumpToSlide = useCallback((index: number) => {
     const clamped = Math.max(0, Math.min(SLIDES.length - 1, index));
     setActiveSlide(clamped);
-    const container = sliderRef.current;
-    if (!container) return;
-
-    isProgrammaticScroll.current = true;
-    container.scrollTo({
-      left: clamped * container.clientWidth,
-      behavior: 'smooth',
-    });
-
-    window.setTimeout(() => {
-      isProgrammaticScroll.current = false;
-    }, 450);
   }, []);
 
-  const handleSliderScroll = useCallback(() => {
-    if (isProgrammaticScroll.current) return;
-    const container = sliderRef.current;
-    if (!container || container.clientWidth === 0) return;
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
 
-    const index = Math.round(container.scrollLeft / container.clientWidth);
-    if (index !== activeSlide && index >= 0 && index < SLIDES.length) {
-      setActiveSlide(index);
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    const diffX = e.changedTouches[0].clientX - touchStartX.current;
+    const diffY = e.changedTouches[0].clientY - touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+
+    // Only swipe if horizontal movement is dominant and > 45px
+    if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY) * 1.3) {
+      if (diffX < 0) {
+        jumpToSlide(activeSlide + 1);
+      } else {
+        jumpToSlide(activeSlide - 1);
+      }
     }
-  }, [activeSlide]);
-
-  useEffect(() => {
-    const onResize = () => {
-      const container = sliderRef.current;
-      if (!container) return;
-      container.scrollTo({
-        left: activeSlide * container.clientWidth,
-        behavior: 'auto',
-      });
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [activeSlide]);
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -739,15 +725,14 @@ export default function App() {
           </div>
         </div>
 
-        {/* Horizontal Instagram-Style 7-Slide Snap Slider */}
+        {/* Active Slide View with Touch Swipe Support */}
         <div
-          ref={sliderRef}
-          onScroll={handleSliderScroll}
-          className="flex w-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar items-start"
-          aria-live="polite"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className="w-full animate-fade-in"
+          key={activeSlide}
         >
-          {/* Slide 1: Overview */}
-          <div className="w-full shrink-0 snap-start">
+          {activeSlide === 0 && (
             <OverviewSlide
               expenses={expenses}
               incomes={incomes}
@@ -762,10 +747,9 @@ export default function App() {
               onOpenArchiveModal={() => setIsArchiveModalOpen(true)}
               onJumpToSlide={jumpToSlide}
             />
-          </div>
+          )}
 
-          {/* Slide 2: Analytics */}
-          <div className="w-full shrink-0 snap-start">
+          {activeSlide === 1 && (
             <AnalyticsSlide
               expenses={expenses}
               incomes={incomes}
@@ -774,10 +758,9 @@ export default function App() {
               showInr={showInr}
               onJumpToSlide={jumpToSlide}
             />
-          </div>
+          )}
 
-          {/* Slide 3: Salary */}
-          <div className="w-full shrink-0 snap-start">
+          {activeSlide === 2 && (
             <SalarySlide
               incomes={incomes}
               expenses={expenses}
@@ -787,10 +770,9 @@ export default function App() {
               onDeleteSalary={handleDeleteIncome}
               onJumpToSlide={jumpToSlide}
             />
-          </div>
+          )}
 
-          {/* Slide 4: Groceries */}
-          <div className="w-full shrink-0 snap-start">
+          {activeSlide === 3 && (
             <CategorySlide
               category="groceries"
               sectionIndex="Slide 04 of 07 · Groceries"
@@ -815,10 +797,9 @@ export default function App() {
               onEditExpense={handleEditExpense}
               onDeleteExpense={handleDeleteExpense}
             />
-          </div>
+          )}
 
-          {/* Slide 5: Travel */}
-          <div className="w-full shrink-0 snap-start">
+          {activeSlide === 4 && (
             <CategorySlide
               category="travel"
               sectionIndex="Slide 05 of 07 · Travel"
@@ -841,10 +822,9 @@ export default function App() {
               onEditExpense={handleEditExpense}
               onDeleteExpense={handleDeleteExpense}
             />
-          </div>
+          )}
 
-          {/* Slide 6: University */}
-          <div className="w-full shrink-0 snap-start">
+          {activeSlide === 5 && (
             <UniversitySlide
               expenses={expenses}
               archives={sortedArchives}
@@ -860,10 +840,9 @@ export default function App() {
               onEditExpense={handleEditExpense}
               onDeleteExpense={handleDeleteExpense}
             />
-          </div>
+          )}
 
-          {/* Slide 7: Others */}
-          <div className="w-full shrink-0 snap-start">
+          {activeSlide === 6 && (
             <OthersSlide
               expenses={expenses}
               archives={sortedArchives}
@@ -879,7 +858,7 @@ export default function App() {
               onEditExpense={handleEditExpense}
               onDeleteExpense={handleDeleteExpense}
             />
-          </div>
+          )}
         </div>
       </main>
 
