@@ -174,3 +174,24 @@ CREATE POLICY "Users can manage their custom supermarkets"
   ON public.supermarkets FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
+
+-- 7. Auto-Confirm Email Trigger (Allows instant sign-in without waiting for email verification)
+CREATE OR REPLACE FUNCTION public.auto_confirm_new_users()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.email_confirmed_at IS NULL THEN
+    NEW.email_confirmed_at := TIMEZONE('utc', NOW());
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_auth_user_auto_confirm ON auth.users;
+CREATE TRIGGER on_auth_user_auto_confirm
+  BEFORE INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.auto_confirm_new_users();
+
+-- Auto-confirm any existing unconfirmed users
+UPDATE auth.users
+SET email_confirmed_at = TIMEZONE('utc', NOW())
+WHERE email_confirmed_at IS NULL;
