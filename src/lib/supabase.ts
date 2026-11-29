@@ -7,6 +7,29 @@ export interface SupabaseConfigInfo {
   url: string;
   anonKey: string;
   source: 'env' | 'runtime' | 'none';
+  isSecretKey?: boolean;
+}
+
+export function isSecretApiKey(key: string): boolean {
+  if (!key) return false;
+  if (key.startsWith('sb_secret_')) return true;
+  try {
+    const parts = key.split('.');
+    if (parts.length === 3) {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split('')
+          .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+          .join('')
+      );
+      const parsed = JSON.parse(jsonPayload);
+      if (parsed.role === 'service_role') return true;
+    }
+  } catch {
+    // ignore decoding errors
+  }
+  return false;
 }
 
 export function getSupabaseConfig(): SupabaseConfigInfo {
@@ -18,7 +41,12 @@ export function getSupabaseConfig(): SupabaseConfigInfo {
     !envUrl.includes('your-project-id') &&
     !envKey.includes('your-supabase-anon-key')
   ) {
-    return { url: envUrl.trim(), anonKey: envKey.trim(), source: 'env' };
+    return {
+      url: envUrl.trim(),
+      anonKey: envKey.trim(),
+      source: 'env',
+      isSecretKey: isSecretApiKey(envKey.trim()),
+    };
   }
 
   if (typeof window !== 'undefined') {
@@ -31,14 +59,19 @@ export function getSupabaseConfig(): SupabaseConfigInfo {
         storedUrl.startsWith('https://') &&
         storedKey.length > 20
       ) {
-        return { url: storedUrl.trim(), anonKey: storedKey.trim(), source: 'runtime' };
+        return {
+          url: storedUrl.trim(),
+          anonKey: storedKey.trim(),
+          source: 'runtime',
+          isSecretKey: isSecretApiKey(storedKey.trim()),
+        };
       }
     } catch {
       // ignore localStorage errors
     }
   }
 
-  return { url: '', anonKey: '', source: 'none' };
+  return { url: '', anonKey: '', source: 'none', isSecretKey: false };
 }
 
 export const isSupabaseConfigured = (): boolean => {
@@ -95,6 +128,12 @@ export async function testSupabaseConnection(
     }
     if (!cleanKey || cleanKey.length < 20) {
       return { success: false, message: 'Invalid Anon Public Key format.' };
+    }
+    if (isSecretApiKey(cleanKey)) {
+      return {
+        success: false,
+        message: 'Forbidden: You pasted a "service_role secret" key. Browsers are blocked from using secret keys. Please copy your project\'s "anon public" key from Supabase Settings → API.',
+      };
     }
 
     const testClient = createClient(cleanUrl, cleanKey);

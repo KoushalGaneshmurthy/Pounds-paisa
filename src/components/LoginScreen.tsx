@@ -8,7 +8,11 @@ import {
   Shield,
   User,
 } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import {
+  supabase,
+  isSupabaseConfigured,
+  getSupabaseConfig,
+} from '../lib/supabase';
 import { supabaseService } from '../services/supabaseService';
 import {
   authenticateLocalUser,
@@ -34,13 +38,23 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const config = getSupabaseConfig();
   const isConfigured = isSupabaseConfigured();
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setLoading(false);
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    if (config.isSecretKey) {
+      setErrorMsg(
+        'Vercel Configuration Error: You entered Supabase\'s "service_role / secret" key instead of the "anon public" key. Supabase blocks secret keys in browsers. Please replace VITE_SUPABASE_ANON_KEY in Vercel with your "anon public" key from Supabase Dashboard → Settings → API.'
+      );
+      return;
+    }
+
+    setLoading(true);
 
     const cleanId = identifier.trim();
     if (!cleanId || !password) {
@@ -97,6 +111,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           } catch {
             if (error) {
               const msg = error.message.toLowerCase();
+              if (msg.includes('secret api key') || msg.includes('forbidden use of secret')) {
+                throw new Error(
+                  'Vercel Configuration Error: The Supabase "secret / service_role" key was entered in Vercel instead of the "anon public" key. Supabase blocks secret keys in browsers. Please replace VITE_SUPABASE_ANON_KEY in Vercel with your "anon public" key from Supabase Dashboard → Settings → API.'
+                );
+              }
               if (msg.includes('email not confirmed')) {
                 throw new Error(
                   'Email not confirmed in Supabase. Please turn OFF "Confirm email" in Supabase Auth Settings (Auth → Providers → Email) so users can sign in immediately.'
@@ -148,6 +167,14 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     const cleanUsername = signUpUsername.trim();
     if (!cleanUsername) {
       setErrorMsg('Please enter a username.');
+      setLoading(false);
+      return;
+    }
+
+    if (config.isSecretKey) {
+      setErrorMsg(
+        'Vercel Configuration Error: You entered Supabase\'s "service_role / secret" key instead of the "anon public" key. Supabase blocks secret keys in browsers. Please replace VITE_SUPABASE_ANON_KEY in Vercel with your "anon public" key from Supabase Dashboard → Settings → API.'
+      );
       setLoading(false);
       return;
     }
@@ -297,6 +324,17 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           </div>
 
           {/* Feedback Messages */}
+          {config.isSecretKey && (
+            <div className="mb-4 p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-amber-300">Supabase Secret Key in Vercel</p>
+                <p className="text-[11px] text-amber-200/90 mt-0.5">
+                  The <code className="bg-black/30 px-1 py-0.5 rounded">service_role secret</code> key was entered in Vercel instead of the <code className="bg-black/30 px-1 py-0.5 rounded">anon public</code> key. Supabase blocks secret keys in browsers. Please update <code className="bg-black/30 px-1 py-0.5 rounded">VITE_SUPABASE_ANON_KEY</code> in Vercel.
+                </p>
+              </div>
+            </div>
+          )}
           {errorMsg && (
             <div className="mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2 animate-fade-in">
               <AlertCircle className="w-4 h-4 shrink-0" />
