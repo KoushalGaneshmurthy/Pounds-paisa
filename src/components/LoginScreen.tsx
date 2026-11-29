@@ -108,6 +108,44 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 display_name: localUser.displayName,
               },
             };
+
+            // AUTO-SYNC TO CLOUD:
+            // The user exists in this device's local vault, but not yet in Supabase Cloud!
+            // Automatically register them in Supabase Cloud so all other devices stay in sync!
+            if (isConfigured && supabase) {
+              try {
+                const { data: cloudSignUp, error: cloudSignUpErr } = await supabase.auth.signUp({
+                  email: localUser.email,
+                  password,
+                  options: {
+                    data: {
+                      username: localUser.username,
+                      display_name: localUser.displayName,
+                    },
+                  },
+                });
+
+                if (!cloudSignUpErr && cloudSignUp?.user) {
+                  loggedInUser = cloudSignUp.user;
+                  setActiveLocalSession({
+                    id: cloudSignUp.user.id,
+                    username: localUser.username,
+                    email: localUser.email,
+                    displayName: localUser.displayName,
+                    passwordHash: '',
+                    salt: '',
+                    createdAt: cloudSignUp.user.created_at || new Date().toISOString(),
+                  });
+                  // Establish cloud session
+                  await supabase.auth.signInWithPassword({
+                    email: localUser.email,
+                    password,
+                  });
+                }
+              } catch (autoRegErr) {
+                console.warn('Auto cloud registration warning:', autoRegErr);
+              }
+            }
           } catch {
             if (error) {
               const msg = error.message.toLowerCase();
@@ -123,7 +161,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               }
               if (msg.includes('invalid login credentials')) {
                 throw new Error(
-                  'Invalid credentials. Please verify your username/email and password, or create an account.'
+                  'Account not found or password incorrect. If you created this account on your laptop before connecting Supabase, click "Create Account" above to register it in the cloud, or sign in once on your laptop to auto-sync it.'
                 );
               }
               throw new Error(error.message || 'Failed to sign in.');
@@ -217,16 +255,44 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           if (!error && data?.user) {
             createdUser = data.user;
             if (!data.session) {
-              const { data: signInData } = await supabase.auth.signInWithPassword({
+              const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
                 email: effectiveEmail,
                 password,
               });
               if (signInData?.user) {
                 createdUser = signInData.user;
+              } else if (signInErr) {
+                const sMsg = signInErr.message.toLowerCase();
+                if (sMsg.includes('email not confirmed')) {
+                  throw new Error(
+                    'Account created! However, Supabase has "Confirm email" enabled. Please turn OFF "Confirm email" in Supabase Auth Settings (Auth → Providers → Email) so accounts can sign in immediately.'
+                  );
+                }
               }
             }
+          } else if (error) {
+            const errStr = error.message.toLowerCase();
+            if (errStr.includes('already registered')) {
+              // Attempt to sign in with these credentials
+              const { data: existingSignIn, error: existingErr } = await supabase.auth.signInWithPassword({
+                email: effectiveEmail,
+                password,
+              });
+              if (!existingErr && existingSignIn?.user) {
+                createdUser = existingSignIn.user;
+              } else {
+                throw new Error(
+                  `An account with email "${effectiveEmail}" already exists in the cloud. Please sign in instead.`
+                );
+              }
+            } else {
+              throw new Error(error.message);
+            }
           }
-        } catch (cloudErr) {
+        } catch (cloudErr: any) {
+          if (cloudErr?.message) {
+            throw cloudErr;
+          }
           console.warn('Cloud signup warning:', cloudErr);
         }
       }
