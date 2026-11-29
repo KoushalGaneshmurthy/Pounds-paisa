@@ -113,7 +113,27 @@ export default function App() {
   const [isCloudSyncing, setIsCloudSyncing] = useState(false);
 
   const sliderRef = useRef<HTMLDivElement | null>(null);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [sliderHeight, setSliderHeight] = useState<number | undefined>(undefined);
   const isProgrammaticScroll = useRef(false);
+
+  const updateActiveSlideHeight = useCallback(() => {
+    const activeEl = slideRefs.current[activeSlide];
+    if (activeEl && activeEl.clientHeight > 0) {
+      setSliderHeight(activeEl.clientHeight);
+    }
+  }, [activeSlide]);
+
+  useEffect(() => {
+    updateActiveSlideHeight();
+    const activeEl = slideRefs.current[activeSlide];
+    if (!activeEl) return;
+    const observer = new ResizeObserver(() => {
+      updateActiveSlideHeight();
+    });
+    observer.observe(activeEl);
+    return () => observer.disconnect();
+  }, [activeSlide, updateActiveSlideHeight, expenses, incomes, config]);
 
   const loadCloudData = useCallback(async (userId: string) => {
     setIsCloudSyncing(true);
@@ -743,11 +763,21 @@ export default function App() {
         <div
           ref={sliderRef}
           onScroll={handleSliderScroll}
-          className="flex w-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar items-start"
+          style={{
+            minHeight: sliderHeight ? `${sliderHeight}px` : undefined,
+            height: sliderHeight ? `${sliderHeight}px` : undefined,
+            transition: 'height 0.25s ease-out',
+          }}
+          className="flex w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory scroll-smooth no-scrollbar items-start"
           aria-live="polite"
         >
           {/* Slide 1: Overview */}
-          <div className="w-full shrink-0 snap-start">
+          <div
+            ref={(el) => {
+              slideRefs.current[0] = el;
+            }}
+            className="w-full shrink-0 snap-start"
+          >
             <OverviewSlide
               expenses={expenses}
               incomes={incomes}
@@ -765,7 +795,12 @@ export default function App() {
           </div>
 
           {/* Slide 2: Analytics */}
-          <div className="w-full shrink-0 snap-start">
+          <div
+            ref={(el) => {
+              slideRefs.current[1] = el;
+            }}
+            className="w-full shrink-0 snap-start"
+          >
             <AnalyticsSlide
               expenses={expenses}
               incomes={incomes}
@@ -777,7 +812,12 @@ export default function App() {
           </div>
 
           {/* Slide 3: Salary */}
-          <div className="w-full shrink-0 snap-start">
+          <div
+            ref={(el) => {
+              slideRefs.current[2] = el;
+            }}
+            className="w-full shrink-0 snap-start"
+          >
             <SalarySlide
               incomes={incomes}
               expenses={expenses}
@@ -790,7 +830,12 @@ export default function App() {
           </div>
 
           {/* Slide 4: Groceries */}
-          <div className="w-full shrink-0 snap-start">
+          <div
+            ref={(el) => {
+              slideRefs.current[3] = el;
+            }}
+            className="w-full shrink-0 snap-start"
+          >
             <CategorySlide
               category="groceries"
               sectionIndex="Slide 04 of 07 · Groceries"
@@ -818,7 +863,12 @@ export default function App() {
           </div>
 
           {/* Slide 5: Travel */}
-          <div className="w-full shrink-0 snap-start">
+          <div
+            ref={(el) => {
+              slideRefs.current[4] = el;
+            }}
+            className="w-full shrink-0 snap-start"
+          >
             <CategorySlide
               category="travel"
               sectionIndex="Slide 05 of 07 · Travel"
@@ -844,7 +894,12 @@ export default function App() {
           </div>
 
           {/* Slide 6: University */}
-          <div className="w-full shrink-0 snap-start">
+          <div
+            ref={(el) => {
+              slideRefs.current[5] = el;
+            }}
+            className="w-full shrink-0 snap-start"
+          >
             <UniversitySlide
               expenses={expenses}
               archives={sortedArchives}
@@ -863,7 +918,12 @@ export default function App() {
           </div>
 
           {/* Slide 7: Others */}
-          <div className="w-full shrink-0 snap-start">
+          <div
+            ref={(el) => {
+              slideRefs.current[6] = el;
+            }}
+            className="w-full shrink-0 snap-start"
+          >
             <OthersSlide
               expenses={expenses}
               archives={sortedArchives}
@@ -884,7 +944,7 @@ export default function App() {
       </main>
 
       {/* Footer: Copyright */}
-      <footer className="relative z-10 border-t border-white/10 bg-[#091B23]/80 mt-10 backdrop-blur-md">
+      <footer className="relative z-10 border-t border-white/10 bg-[#091B23]/80 mt-6 backdrop-blur-md">
         <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-xs text-slate-400">
             <div className="flex items-center gap-2 font-medium text-slate-300">
