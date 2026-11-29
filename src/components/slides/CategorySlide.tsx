@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Pencil, Check } from 'lucide-react';
+import { Plus, Pencil, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { ArchivedMonth, BudgetConfig, ExpenseItem } from '../../types/expense';
 import { formatGBP, formatINR } from '../../utils/formatters';
 import { isDateInMonth } from '../../utils/monthUtils';
@@ -47,6 +47,7 @@ export const CategorySlide: React.FC<CategorySlideProps> = ({
   const [newStoreInput, setNewStoreInput] = useState('');
   const [isEditingCap, setIsEditingCap] = useState(false);
   const [capDraft, setCapDraft] = useState(String(capGBP));
+  const [showAllMerchants, setShowAllMerchants] = useState(false);
 
   const categoryExpenses = useMemo(
     () => expenses.filter((e) => e.category === category),
@@ -292,28 +293,52 @@ export const CategorySlide: React.FC<CategorySlideProps> = ({
             {merchantBreakdown.length === 0 ? (
               <p className="text-xs text-slate-500 py-4">No merchants logged yet.</p>
             ) : (
-              merchantBreakdown.map((m) => {
-                const share = totalSpent > 0 ? (m.amount / totalSpent) * 100 : 0;
-                return (
-                  <div key={m.name} className="space-y-1.5">
-                    <div className="flex items-baseline justify-between gap-2 text-xs">
-                      <span className="font-medium text-slate-800 truncate">{m.name}</span>
-                      <span className="font-mono-num text-slate-900 font-semibold shrink-0">
-                        {formatGBP(m.amount)}
-                        {showInr && config.gbpToInrRate > 0
-                          ? ` · ${formatINR(m.amount, config.gbpToInrRate)}`
-                          : ''}
-                      </span>
+              <>
+                {(showAllMerchants ? merchantBreakdown : merchantBreakdown.slice(0, 4)).map((m) => {
+                  const share = totalSpent > 0 ? (m.amount / totalSpent) * 100 : 0;
+                  return (
+                    <div key={m.name} className="space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-2 text-xs">
+                        <span className="font-medium text-slate-800 truncate">{m.name}</span>
+                        <span className="font-mono-num text-slate-900 font-semibold shrink-0">
+                          {formatGBP(m.amount)}
+                          {showInr && config.gbpToInrRate > 0
+                            ? ` · ${formatINR(m.amount, config.gbpToInrRate)}`
+                            : ''}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          style={{ width: `${share}%` }}
+                          className={`h-full ${accentBarClass}`}
+                        />
+                      </div>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        style={{ width: `${share}%` }}
-                        className={`h-full ${accentBarClass}`}
-                      />
-                    </div>
+                  );
+                })}
+
+                {merchantBreakdown.length > 4 && (
+                  <div className="pt-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllMerchants((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition"
+                    >
+                      {showAllMerchants ? (
+                        <>
+                          <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Show Less</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Show More ({merchantBreakdown.length - 4} more)</span>
+                        </>
+                      )}
+                    </button>
                   </div>
-                );
-              })
+                )}
+              </>
             )}
           </div>
         </section>

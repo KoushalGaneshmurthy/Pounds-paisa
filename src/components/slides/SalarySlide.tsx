@@ -13,6 +13,8 @@ import {
   ShieldCheck,
   Trash2,
   TrendingUp,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { BudgetConfig, ExpenseItem, IncomeItem } from '../../types/expense';
 import { SLIDE_IMAGES } from '../../data/initialData';
@@ -44,6 +46,7 @@ export const SalarySlide: React.FC<SalarySlideProps> = ({
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showAllIncomes, setShowAllIncomes] = useState(false);
 
   // Computations
   const parsedHours = parseFloat(hours) || 0;
@@ -365,64 +368,88 @@ export const SalarySlide: React.FC<SalarySlideProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto pr-1">
-                {incomes.map((item) => {
-                  const shiftRate = item.hours && item.hours > 0 ? item.amountGBP / item.hours : 0;
-                  return (
-                    <div
-                      key={item.id}
-                      className="py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 px-2 rounded-xl transition"
+              <div>
+                <div className="divide-y divide-slate-100">
+                  {(showAllIncomes ? incomes : incomes.slice(0, 4)).map((item) => {
+                    const shiftRate = item.hours && item.hours > 0 ? item.amountGBP / item.hours : 0;
+                    return (
+                      <div
+                        key={item.id}
+                        className="py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 px-2 rounded-xl transition"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-slate-900">
+                              {item.hours ? `${item.hours} hrs worked` : item.title}
+                            </span>
+                            {shiftRate > 0 && (
+                              <span className="text-[10px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded">
+                                £{shiftRate.toFixed(2)}/hr
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-slate-400 block mt-0.5">
+                            {formatShortDate(item.date)} · {item.source || 'Salary'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <div className="text-right">
+                            <span className="text-sm font-bold text-slate-900 block">
+                              {formatGBP(item.amountGBP)}
+                            </span>
+                            {showInr && config.gbpToInrRate > 0 && (
+                              <span className="text-[11px] font-medium text-slate-500 block">
+                                {formatINR(item.amountGBP, item.rateAtEntry || config.gbpToInrRate)}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => startEdit(item)}
+                              className="p-1.5 text-slate-400 hover:text-teal-600 rounded-lg hover:bg-teal-50 transition"
+                              title="Edit entry"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteSalary(item.id)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
+                              title="Delete entry"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {incomes.length > 4 && (
+                  <div className="pt-2 text-center border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllIncomes((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition"
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-slate-900">
-                            {item.hours ? `${item.hours} hrs worked` : item.title}
-                          </span>
-                          {shiftRate > 0 && (
-                            <span className="text-[10px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded">
-                              £{shiftRate.toFixed(2)}/hr
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[11px] text-slate-400 block mt-0.5">
-                          {formatShortDate(item.date)} · {item.source || 'Salary'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <div className="text-right">
-                          <span className="text-sm font-bold text-slate-900 block">
-                            {formatGBP(item.amountGBP)}
-                          </span>
-                          {showInr && config.gbpToInrRate > 0 && (
-                            <span className="text-[11px] font-medium text-slate-500 block">
-                              {formatINR(item.amountGBP, item.rateAtEntry || config.gbpToInrRate)}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => startEdit(item)}
-                            className="p-1.5 text-slate-400 hover:text-teal-600 rounded-lg hover:bg-teal-50 transition"
-                            title="Edit entry"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteSalary(item.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
-                            title="Delete entry"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                      {showAllIncomes ? (
+                        <>
+                          <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Show Less</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Show More ({incomes.length - 4} more)</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

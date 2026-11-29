@@ -59,6 +59,8 @@ export const PostScrollFeed: React.FC<PostScrollFeedProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [openFolderIds, setOpenFolderIds] = useState<Set<string>>(new Set());
+  const [showAllActive, setShowAllActive] = useState(false);
+  const [expandedFolderItemIds, setExpandedFolderItemIds] = useState<Set<string>>(new Set());
 
   const subCategoryLabelMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -287,7 +289,7 @@ export const PostScrollFeed: React.FC<PostScrollFeedProps> = ({
           </div>
         </div>
 
-        {/* Active Month Expenses List */}
+        {/* Active Month Expenses List (Shows top 4 by default, with Show More toggle) */}
         {filteredActiveExpenses.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 mb-2">
@@ -300,8 +302,34 @@ export const PostScrollFeed: React.FC<PostScrollFeedProps> = ({
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {filteredActiveExpenses.map((item) => renderExpenseItem(item, false))}
+          <div>
+            <div className="divide-y divide-slate-100">
+              {(showAllActive ? filteredActiveExpenses : filteredActiveExpenses.slice(0, 4)).map(
+                (item) => renderExpenseItem(item, false)
+              )}
+            </div>
+
+            {filteredActiveExpenses.length > 4 && (
+              <div className="border-t border-slate-100 p-3 bg-slate-50/50 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllActive((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 transition"
+                >
+                  {showAllActive ? (
+                    <>
+                      <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Show Less</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Show More ({filteredActiveExpenses.length - 4} more)</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -411,7 +439,43 @@ export const PostScrollFeed: React.FC<PostScrollFeedProps> = ({
                           No matching expenses found in this folder.
                         </p>
                       ) : (
-                        folder.filteredExpenses.map((item) => renderExpenseItem(item, true))
+                        <div>
+                          <div className="divide-y divide-slate-100">
+                            {(expandedFolderItemIds.has(folder.id)
+                              ? folder.filteredExpenses
+                              : folder.filteredExpenses.slice(0, 4)
+                            ).map((item) => renderExpenseItem(item, true))}
+                          </div>
+
+                          {folder.filteredExpenses.length > 4 && (
+                            <div className="border-t border-slate-100 p-2.5 bg-slate-50 text-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setExpandedFolderItemIds((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(folder.id)) next.delete(folder.id);
+                                    else next.add(folder.id);
+                                    return next;
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 shadow-xs hover:bg-slate-50 transition"
+                              >
+                                {expandedFolderItemIds.has(folder.id) ? (
+                                  <>
+                                    <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>Show Less</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>Show More ({folder.filteredExpenses.length - 4} more)</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
